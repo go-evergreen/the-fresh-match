@@ -2562,12 +2562,21 @@ html[data-look="blush"] {
   display: flex;
   align-items: stretch;
   gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
   scroll-padding-left: 2px;
   padding: 0.15rem 0.15rem 0.35rem;
   margin: 0 -0.15rem;
   scrollbar-width: none;
+  /* A sideways drag has to move the row. The cards are buttons, and iOS
+     otherwise keeps the finger for a tap and the rest of the products stay offscreen. */
+  touch-action: pan-x pan-y;
 }
 
 .lane-scroll::-webkit-scrollbar {
@@ -2598,6 +2607,7 @@ html[data-look="blush"] {
   border-radius: 18px;
   box-shadow: 0 2px 16px rgba(68, 90, 72, 0.05);
   overflow: hidden;
+  touch-action: pan-x pan-y;
 }
 
 .lane-open {
@@ -2608,6 +2618,7 @@ html[data-look="blush"] {
   text-align: left;
   padding: 0.75rem 0.75rem 0;
   min-height: 0;
+  touch-action: pan-x pan-y;
 }
 
 .lane-photo {
@@ -2695,6 +2706,7 @@ html[data-look="blush"] {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-weight: 500;
+  touch-action: pan-x pan-y;
 }
 
 .lane-learn {
