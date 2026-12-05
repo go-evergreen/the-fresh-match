@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 function canShop(product) {
@@ -107,6 +107,91 @@ function LaneCard({ product, onOpen }) {
   );
 }
 
+/** A slow drift, so a full row shows that it moves. A touch hands it back. */
+function LaneRow({ className, children }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let frame = 0;
+    let hold = 0;
+    let stopped = false;
+    let dir = 1;
+    let last = 0;
+    const pxPerSec = 32;
+
+    const release = () => {
+      el.style.scrollSnapType = "";
+    };
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      cancelAnimationFrame(frame);
+      window.clearTimeout(hold);
+      window.addEventListener("pointerup", release, { once: true });
+      window.addEventListener("pointercancel", release, { once: true });
+    };
+
+    const tick = (now) => {
+      if (stopped) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max < 24) {
+        stop();
+        return;
+      }
+      if (!last) last = now;
+      const dt = Math.min(40, now - last);
+      last = now;
+      el.scrollLeft += (dir * pxPerSec * dt) / 1000;
+      const atEnd = dir > 0 && el.scrollLeft >= max - 0.5;
+      const atStart = dir < 0 && el.scrollLeft <= 0.5;
+      if (atEnd || atStart) {
+        el.scrollLeft = atEnd ? max : 0;
+        dir = atEnd ? -1 : 1;
+        last = 0;
+        hold = window.setTimeout(() => {
+          if (!stopped) frame = requestAnimationFrame(tick);
+        }, atEnd ? 700 : 1100);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+
+    el.style.scrollSnapType = "none";
+    hold = window.setTimeout(() => {
+      if (!stopped) frame = requestAnimationFrame(tick);
+    }, 900);
+
+    const onWheel = (event) => {
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) stop();
+    };
+    el.addEventListener("pointerdown", stop);
+    el.addEventListener("touchstart", stop, { passive: true });
+    el.addEventListener("wheel", onWheel, { passive: true });
+
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      window.clearTimeout(hold);
+      el.style.scrollSnapType = "";
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      el.removeEventListener("pointerdown", stop);
+      el.removeEventListener("touchstart", stop);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+
+  return (
+    <div ref={ref} className={className}>
+      {children}
+    </div>
+  );
+}
+
 export function ShopLane({ label, items, more, moreLabel = "See the full body care line" }) {
   const [open, setOpen] = useState(null);
   const [showMore, setShowMore] = useState(false);
@@ -117,11 +202,11 @@ export function ShopLane({ label, items, more, moreLabel = "See the full body ca
       <div className="section-label">
         <span>{label}</span>
       </div>
-      <div className="lane-scroll">
+      <LaneRow className="lane-scroll">
         {items.map((product) => (
           <LaneCard key={product.id} product={product} onOpen={setOpen} />
         ))}
-      </div>
+      </LaneRow>
       {more?.length > 0 && (
         <>
           <button
@@ -133,11 +218,11 @@ export function ShopLane({ label, items, more, moreLabel = "See the full body ca
             {showMore ? "Hide the full line" : moreLabel}
           </button>
           {showMore && (
-            <div className="lane-scroll lane-more-row">
+            <LaneRow className="lane-scroll lane-more-row">
               {more.map((product) => (
                 <LaneCard key={product.id} product={product} onOpen={setOpen} />
               ))}
-            </div>
+            </LaneRow>
           )}
         </>
       )}
